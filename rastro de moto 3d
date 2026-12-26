@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Grau 3D</title>
+<meta name="claude:search" content="Jogo 3D de grau (empinar moto) em primeira pessoa. O jogador acelera e freia para equilibrar a moto numa roda, desvia de carros e acumula pontos numa rua de bairro ao entardecer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#24163a;--tx:#fff6df;--am:#ffd21f;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#160d26;--tx:#fff6df;color-scheme:dark}}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:Bungee,Impact,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0}
+#mini{inset:auto;left:12px;top:calc(80px + env(safe-area-inset-top,0px));border:2px solid var(--tx);z-index:1}
+#hud{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 0;display:flex;justify-content:space-between;text-shadow:2px 2px 0 #000;font-size:14px;pointer-events:none}
+#pts{font-size:30px;color:var(--am)}
+#med{position:fixed;right:12px;top:22%;width:14px;height:38%;background:#0008;border:2px solid var(--tx)}
+#med i,#med b{position:absolute;left:0;right:0}
+#med i{bottom:45%;height:30%;background:#3ddc7488}
+#med b{height:5px;background:var(--am);bottom:0}
+.pad{position:fixed;bottom:0;display:flex;gap:6px;padding:8px;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+button{font:inherit;color:var(--tx);background:#000a;border:2px solid var(--tx);border-radius:14px;width:62px;height:70px;font-size:10px;padding:0;touch-action:none}
+button.on,#go{background:var(--am);color:#1b1028}
+#tela{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#1b1028cc;color:#fff6df;padding:24px;z-index:2}
+h1{font-size:44px;color:var(--am);margin:0}
+#msg{font-size:13px;line-height:1.7;max-width:320px}
+#troca{width:210px;height:44px;margin-bottom:12px}
+#topo{position:fixed;right:12px;top:calc(40px + env(safe-area-inset-top,0px));display:flex;gap:6px}
+#topo button{height:40px;width:68px}
+#aviso{position:fixed;left:0;right:0;top:40%;text-align:center;text-shadow:2px 2px 0 #000;pointer-events:none}
+#go{width:210px;height:60px;font-size:18px}
+</style></head><body>
+<div id="hud"><div><div id="pts">0</div><div id="rec"></div></div><div id="vel"></div></div>
+<canvas id="mini" width="110" height="110"></canvas>
+<div id="topo"><button id="menu">Menu</button><button id="camera">Câmera</button><button id="descer">A pé</button></div><div id="aviso"></div>
+<div id="fps" style="position:fixed;left:136px;top:calc(82px + env(safe-area-inset-top,0px));font-size:13px;text-shadow:2px 2px 0 #000;pointer-events:none">-- FPS</div>
+<div id="med"><i></i><b id="ag"></b></div>
+<div class="pad" style="left:0"><button data-k="l" aria-label="Esquerda">◀</button><button data-k="r" aria-label="Direita">▶</button></div>
+<div class="pad" style="right:0"><button data-k="b">Freio</button><button data-k="g">Acelerar</button><button data-k="u">Grau</button></div>
+<div id="tela"><h1>Grau 3D</h1><p id="msg">Acelerar ganha velocidade. Segure Grau para levantar a frente e solte antes de virar para trás. Vire nas esquinas e se bater, você cai e levanta.<br><br>PC: W acelera, espaço dá grau, S freia, A e D viram, C troca a câmera, F desce ou sobe da moto.</p><button id="troca"></button><button id="graf" style="display:none"></button><button id="abrecfg">⚙ Configurações</button><button id="go">▶ JOGAR</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),T=THREE;
+const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domElement);
+const cena=new T.Scene();cena.background=new T.Color(0xf59a6b);cena.fog=new T.Fog(0xf59a6b,40,170);
+const cam=new T.PerspectiveCamera(75,1,.05,200);
+cena.add(new T.HemisphereLight(0xbfd8ff,0x6a5040,.55));
+const sol=new T.DirectionalLight(0xffd6a0,1.5);sol.position.set(-20,30,12);cena.add(sol,sol.target);
+ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.15;
+sol.castShadow=true;sol.shadow.mapSize.set(2048,2048);sol.shadow.bias=-.0005;
+Object.assign(sol.shadow.camera,{left:-30,right:30,top:30,bottom:-30,far:100});
+function tela(w,hh,fn,rx){const c=document.createElement('canvas');c.width=w;c.height=hh;fn(c.getContext('2d'));const t=new T.CanvasTexture(c);if(rx){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,rx);t.anisotropy=8}return t}
+const ceu=tela(1024,512,g=>{
+  const d=g.createLinearGradient(0,0,0,512);[[0,'#2f5fb8'],[.3,'#74a6e8'],[.47,'#ffd9a8'],[.52,'#f59a6b'],[1,'#5a4a48']].forEach(p=>d.addColorStop(...p));
+  g.fillStyle=d;g.fillRect(0,0,1024,512);
+  g.fillStyle='#ffffff30';for(let i=0;i<160;i++){const x=(i*397)%1024,y=60+(i*53)%150;g.beginPath();g.ellipse(x,y,20+i%40,5+i%9,0,0,7);g.fill()}
+  const r=g.createRadialGradient(300,200,4,300,200,70);r.addColorStop(0,'#fffbe8');r.addColorStop(.2,'#ffe7a0');r.addColorStop(1,'#ffe7a000');g.fillStyle=r;g.fillRect(220,120,160,160);
+});
+ceu.mapping=T.EquirectangularReflectionMapping;cena.background=ceu;
+try{cena.environment=new T.PMREMGenerator(ren).fromEquirectangular(ceu).texture}catch(e){}
+const grao=(base,junta)=>g=>{g.fillStyle=base;g.fillRect(0,0,256,256);for(let i=0;i<5000;i++){g.fillStyle=i%2?'#ffffff18':'#00000022';g.fillRect(Math.random()*256,Math.random()*256,2,2)}if(junta){g.strokeStyle='#00000055';g.lineWidth=3;for(let n=0;n<=256;n+=128){g.strokeRect(n,0,128,128);g.strokeRect(n,128,128,128)}}};
+const mats={};const mat=c=>mats[c]||(mats[c]=new T.MeshStandardMaterial({color:c,roughness:.8,metalness:.05}));
+
+Object.assign(mat(0x24344f),{metalness:.9,roughness:.08});
+function box(w,h,d,c,x,y,z,p=cena){const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);p.add(m);return m}
+function cil(r,l,c,x,y,z,p){const m=new T.Mesh(new T.CylinderGeometry(r,r,l,18),mat(c));m.rotation.z=Math.PI/2;m.position.set(x,y,z);p.add(m);return m}
+
+const inst={},carros=[];
